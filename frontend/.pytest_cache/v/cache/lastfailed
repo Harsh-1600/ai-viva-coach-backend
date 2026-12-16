@@ -1,0 +1,15 @@
+{
+  "tests/test_auth.py": true,
+  "tests/test_database.py": true,
+  "tests/test_evaluation.py": true,
+  "tests/test_gemini_assistant.py": true,
+  "tests/test_gemini_db_and_reports.py": true,
+  "tests/test_gemini_integration_qa_suite.py": true,
+  "tests/test_gemini_learn_correct_answer.py": true,
+  "tests/test_health.py": true,
+  "tests/test_interviews.py": true,
+  "tests/test_persistence_and_retrieval.py": true,
+  "tests/test_qa_senior_engineer_suite.py": true,
+  "tests/test_reports.py": true,
+  "tests/test_security.py": true
+}

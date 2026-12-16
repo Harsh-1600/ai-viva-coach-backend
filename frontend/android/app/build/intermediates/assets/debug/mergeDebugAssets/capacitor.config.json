@@ -1,0 +1,12 @@
+{
+	"appId": "com.aiviva.coach",
+	"appName": "AI Viva Coach",
+	"webDir": "dist",
+	"server": {
+		"cleartext": true,
+		"androidScheme": "http",
+		"allowNavigation": [
+			"*"
+		]
+	}
+}
