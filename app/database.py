@@ -127,7 +127,7 @@ def init_db() -> None:
             if not demo_teacher:
                 demo_teacher = User(
                     email="teacher@vivacoach.edu",
-                    name="Prof. Albus Dumbledore",
+                    name="Dr. Arvind Krishnan",
                     hashed_password=hash_password("Password123!"),
                     role="teacher",
                     auth_provider="local"
