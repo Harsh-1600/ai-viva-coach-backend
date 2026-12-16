@@ -1062,11 +1062,50 @@ class MockAnthropicClient:
                 return MockMessageResponse(json.dumps(selected))
 
 
+class GeminiAsAnthropicAdapter:
+    """Adapter exposing an Anthropic-compatible .messages.create interface backed by Google Gemini."""
+
+    def __init__(self, api_key: str, model_name: str = "gemini-2.0-flash"):
+        self.api_key = api_key
+        self.model_name = model_name
+        self.messages = self._Messages(self)
+
+    class _Messages:
+        def __init__(self, outer):
+            self.outer = outer
+
+        def create(self, model=None, max_tokens=1500, temperature=0.4, system=None, messages=None, **kwargs):
+            from google import genai
+            from google.genai import types
+
+            client = genai.Client(api_key=self.outer.api_key)
+            user_parts = []
+            for m in (messages or []):
+                content = m.get("content", "")
+                if isinstance(content, str):
+                    user_parts.append(content)
+            prompt_text = "\n\n".join(user_parts)
+
+            config = types.GenerateContentConfig(
+                system_instruction=system or None,
+                temperature=temperature,
+                max_output_tokens=max_tokens,
+            )
+            response = client.models.generate_content(
+                model=self.outer.model_name,
+                contents=prompt_text,
+                config=config,
+            )
+            text = getattr(response, "text", "") or ""
+            return MockMessageResponse(text)
+
+
 def get_anthropic_client(custom_client: Optional[Any] = None) -> anthropic.Anthropic:
     """
     Initializes and returns an Anthropic client using configured settings.
     If custom_client is provided, returns that (used for testing/mocking).
-    If ANTHROPIC_API_KEY is set to 'mock' or 'demo', returns offline developer client.
+    If ANTHROPIC_API_KEY is 'mock' and a real GEMINI_API_KEY is set, routes to Google Gemini.
+    Otherwise falls back to the offline developer client.
     """
     if custom_client is not None:
         return custom_client
@@ -1082,6 +1121,13 @@ def get_anthropic_client(custom_client: Optional[Any] = None) -> anthropic.Anthr
 
     clean_key = api_key.strip().lower()
     if clean_key in ("mock", "demo", "mock-developer-key", "test-mock"):
+        gemini_key = (settings.GEMINI_API_KEY or "").strip()
+        if gemini_key and gemini_key.lower() not in ("mock", "demo", "test", "your_gemini_api_key_here"):
+            logger.info("Using Google Gemini backend for AI examiner (GEMINI_API_KEY configured)")
+            return GeminiAsAnthropicAdapter(
+                api_key=gemini_key,
+                model_name=getattr(settings, "GEMINI_MODEL", "gemini-2.0-flash") or "gemini-2.0-flash",
+            )
         logger.info("Using simulated offline AI examiner (ANTHROPIC_API_KEY=mock)")
         return MockAnthropicClient()
 
