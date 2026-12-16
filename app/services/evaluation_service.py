@@ -275,6 +275,11 @@ def evaluate_answer_rubric(
     # Independent Model Answer Generation (Delegated Provider Design)
     # ==============================================================================
     designated_model_provider = (getattr(settings, "MODEL_ANSWER_PROVIDER", "openai") or "openai").lower().strip()
+    openai_key = (getattr(settings, "OPENAI_API_KEY", "") or "").strip().lower()
+    gemini_key = (getattr(settings, "GEMINI_API_KEY", "") or "").strip().lower()
+    if designated_model_provider in ("openai", "gpt") and openai_key in ("", "mock", "demo", "test") and gemini_key not in ("", "mock", "demo", "test", "your_gemini_api_key_here"):
+        designated_model_provider = "gemini"
+
     if designated_model_provider in ("openai", "gpt"):
         model_answer_provider_name = "OpenAI GPT"
     elif designated_model_provider == "gemini":
