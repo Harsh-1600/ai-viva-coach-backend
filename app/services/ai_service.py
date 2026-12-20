@@ -1055,6 +1055,61 @@ class MockAnthropicClient:
                     except Exception:
                         num_q = 2
 
+                # If candidate uploaded a resume or study notes, tailor questions to its content
+                if "Uploaded Document Context:" in prompt:
+                    try:
+                        doc_section = prompt.split("Uploaded Document Context:")[1].split("\n")[0].strip()
+                        snippet = doc_section[:140].strip()
+                        doc_questions = [
+                            {
+                                "question_text": f"Based on your uploaded document ('{snippet}...'), explain the core architecture and technical decisions behind the main concepts or projects listed.",
+                                "question_type": "conceptual",
+                                "difficulty": "medium",
+                                "topic": topic,
+                                "evaluation_criteria": [
+                                    "Demonstrates deep ownership of documented concepts/projects",
+                                    "Explains underlying design rationale clearly"
+                                ],
+                                "question_order": 1
+                            },
+                            {
+                                "question_text": f"In the context of {topic} and your uploaded material, what key bottlenecks, edge cases, or failure scenarios did you have to address?",
+                                "question_type": "edge_case",
+                                "difficulty": "hard",
+                                "topic": topic,
+                                "evaluation_criteria": [
+                                    "Identifies real-world bottlenecks or edge cases",
+                                    "Proposes concrete mitigation strategies"
+                                ],
+                                "question_order": 2
+                            },
+                            {
+                                "question_text": f"Looking at the skills and methodologies in your uploaded document, why was that specific approach chosen over alternative designs in {topic}?",
+                                "question_type": "trade_off",
+                                "difficulty": "medium",
+                                "topic": topic,
+                                "evaluation_criteria": [
+                                    "Compares alternatives objectively",
+                                    "Justifies trade-offs with technical evidence"
+                                ],
+                                "question_order": 3
+                            },
+                            {
+                                "question_text": f"If you had to scale or extend the work described in your document for 10x higher load in {topic}, what would you redesign first?",
+                                "question_type": "mechanism",
+                                "difficulty": "hard",
+                                "topic": topic,
+                                "evaluation_criteria": [
+                                    "Identifies scalability limits",
+                                    "Proposes clean architectural evolution"
+                                ],
+                                "question_order": 4
+                            },
+                        ]
+                        mock_questions = doc_questions
+                    except Exception:
+                        pass
+
                 selected = mock_questions[:max(1, min(num_q, len(mock_questions)))]
                 for i, q in enumerate(selected, 1):
                     q["question_order"] = i
