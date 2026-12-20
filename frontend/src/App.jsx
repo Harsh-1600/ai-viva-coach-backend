@@ -1,32 +1,39 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { checkBackendHealth } from './api/client';
 import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
 import Footer from './components/Footer';
-import HomePage from './pages/HomePage';
-import LoginPage from './pages/LoginPage';
-import RegisterPage from './pages/RegisterPage';
-import DashboardPage from './pages/DashboardPage';
-import InterviewSetupPage from './pages/InterviewSetupPage';
-import InterviewPage from './pages/InterviewPage';
-import InterviewReportPage from './pages/InterviewReportPage';
-import SessionHistoryPage from './pages/SessionHistoryPage';
-import AnswerEvaluationPage from './pages/AnswerEvaluationPage';
-import ProfileSettingsPage from './pages/ProfileSettingsPage';
-import DoubtClearingPage from './pages/DoubtClearingPage';
-import TeacherRegisterPage from './pages/TeacherRegisterPage';
-import TeacherDashboardPage from './pages/TeacherDashboardPage';
-import StudentPerformanceDetailPage from './pages/StudentPerformanceDetailPage';
-import TeacherTaskManagementPage from './pages/TeacherTaskManagementPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import ErrorBoundary from './components/ErrorBoundary';
 import { Menu, Bell } from 'lucide-react';
+
+const HomePage = lazy(() => import('./pages/HomePage'));
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const RegisterPage = lazy(() => import('./pages/RegisterPage'));
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const InterviewSetupPage = lazy(() => import('./pages/InterviewSetupPage'));
+const InterviewPage = lazy(() => import('./pages/InterviewPage'));
+const InterviewReportPage = lazy(() => import('./pages/InterviewReportPage'));
+const SessionHistoryPage = lazy(() => import('./pages/SessionHistoryPage'));
+const AnswerEvaluationPage = lazy(() => import('./pages/AnswerEvaluationPage'));
+const ProfileSettingsPage = lazy(() => import('./pages/ProfileSettingsPage'));
+const DoubtClearingPage = lazy(() => import('./pages/DoubtClearingPage'));
+const TeacherRegisterPage = lazy(() => import('./pages/TeacherRegisterPage'));
+const TeacherDashboardPage = lazy(() => import('./pages/TeacherDashboardPage'));
+const StudentPerformanceDetailPage = lazy(() => import('./pages/StudentPerformanceDetailPage'));
+const TeacherTaskManagementPage = lazy(() => import('./pages/TeacherTaskManagementPage'));
 
 function AppContent() {
   const location = useLocation();
   const { isAuthenticated, user } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Pre-warm cloud backend silently as soon as the app loads
+  useEffect(() => {
+    checkBackendHealth().catch(() => {});
+  }, []);
 
   // Close mobile drawer on route navigation
   useEffect(() => {
@@ -78,6 +85,13 @@ function AppContent() {
             </div>
           )}
           <main className="flex-1">
+          <Suspense
+            fallback={
+              <div className="flex items-center justify-center min-h-[50vh]">
+                <div className="w-6 h-6 border-2 border-blue-700 border-t-transparent rounded-full animate-spin" />
+              </div>
+            }
+          >
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/login" element={<LoginPage />} />
@@ -198,6 +212,7 @@ function AppContent() {
             />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </Suspense>
           </main>
           {!hideStandardNav && !isExamSession && <Footer />}
         </div>
