@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Sparkles,
   BookOpen,
   GraduationCap,
   Clock,
@@ -11,8 +10,11 @@ import {
   AlertCircle,
   Layers,
   CheckCircle2,
+  UploadCloud,
+  FileText,
+  X,
 } from 'lucide-react';
-import { startInterviewSession } from '../api/interview';
+import { startInterviewSession, extractDocumentText } from '../api/interview';
 
 const SUBJECT_SUGGESTIONS = [
   'Operating Systems',
@@ -53,6 +55,8 @@ export default function InterviewSetupPage() {
     custom_instructions: '',
   });
 
+  const [uploadedDoc, setUploadedDoc] = useState(null);
+  const [isExtractingDoc, setIsExtractingDoc] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -60,6 +64,20 @@ export default function InterviewSetupPage() {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
     if (errorMessage) setErrorMessage('');
+  };
+
+  const handleDocumentUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setErrorMessage('');
+    setIsExtractingDoc(true);
+    const res = await extractDocumentText(file);
+    setIsExtractingDoc(false);
+    if (!res.success) {
+      setErrorMessage(res.error || 'Could not extract text from uploaded file.');
+      return;
+    }
+    setUploadedDoc(res.data);
   };
 
   const handleStartInterview = async (e) => {
@@ -75,6 +93,13 @@ export default function InterviewSetupPage() {
       return;
     }
 
+    const combinedInstructions = [
+      formData.custom_instructions.trim(),
+      uploadedDoc?.extracted_text ? `Uploaded Document Context: ${uploadedDoc.extracted_text}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
     setIsSubmitting(true);
     const result = await startInterviewSession({
       subject: formData.subject.trim(),
@@ -84,7 +109,7 @@ export default function InterviewSetupPage() {
       num_questions: parseInt(formData.num_questions, 10),
       session_duration: parseInt(formData.session_duration, 10),
       difficulty: formData.difficulty,
-      custom_instructions: formData.custom_instructions.trim() || undefined,
+      custom_instructions: combinedInstructions || undefined,
     });
 
     setIsSubmitting(false);
@@ -102,21 +127,19 @@ export default function InterviewSetupPage() {
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-10 space-y-8">
       {/* Page Title */}
       <div className="text-center space-y-2">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-500/20 text-sky-400 text-xs font-semibold">
-          <Sparkles className="w-3.5 h-3.5" />
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-semibold">
           <span>Interactive Viva Configuration</span>
         </div>
-        <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
+        <h1 className="text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight">
           Configure Your Viva Session
         </h1>
-        <p className="text-slate-400 text-sm max-w-xl mx-auto">
-          Customize your examination topic, difficulty, and format. Claude AI will act as your examiner,
-          posing targeted questions and adaptive follow-up probes.
+        <p className="text-slate-600 text-sm max-w-xl mx-auto">
+          Customize your examination topic, difficulty, or upload your resume and study notes for personalized oral questions.
         </p>
       </div>
 
       {errorMessage && (
-        <div className="p-4 bg-rose-500/10 border border-rose-500/20 rounded-xl flex items-start gap-3 text-rose-300 text-sm">
+        <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-3 text-rose-700 text-sm">
           <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
           <span>{errorMessage}</span>
         </div>
@@ -291,7 +314,7 @@ export default function InterviewSetupPage() {
 
             {/* Preferred Difficulty */}
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5" htmlFor="difficulty">
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5" htmlFor="difficulty">
                 Preferred Difficulty
               </label>
               <select
@@ -299,7 +322,7 @@ export default function InterviewSetupPage() {
                 name="difficulty"
                 value={formData.difficulty}
                 onChange={handleChange}
-                className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-sm text-slate-100 focus:outline-none focus:border-sky-500"
+                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:border-blue-600"
               >
                 {DIFFICULTIES.map((d) => (
                   <option key={d} value={d}>
@@ -310,10 +333,70 @@ export default function InterviewSetupPage() {
             </div>
           </div>
 
+          {/* Resume / Notes PDF Upload */}
+          <div className="space-y-2 pt-1">
+            <label className="block text-xs font-semibold text-slate-700">
+              Upload Resume or Study Notes <span className="text-slate-400 font-normal">(Optional &mdash; PDF, TXT, MD)</span>
+            </label>
+
+            {!uploadedDoc ? (
+              <label className="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 hover:bg-blue-50/40 hover:border-blue-400 cursor-pointer transition-colors">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-lg bg-blue-50 border border-blue-200 text-blue-700 flex items-center justify-center shrink-0">
+                    <UploadCloud className="w-4 h-4" />
+                  </div>
+                  <div className="text-left">
+                    <p className="text-xs font-semibold text-slate-800">
+                      {isExtractingDoc ? 'Extracting text from document...' : 'Click to upload Resume or Notes'}
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Questions will be tailored directly to your projects, skills, or syllabus (Max 5 MB)
+                    </p>
+                  </div>
+                </div>
+                <span className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-700 shrink-0">
+                  {isExtractingDoc ? 'Reading...' : 'Choose File'}
+                </span>
+                <input
+                  type="file"
+                  accept=".pdf,.txt,.md"
+                  onChange={handleDocumentUpload}
+                  disabled={isExtractingDoc}
+                  className="hidden"
+                />
+              </label>
+            ) : (
+              <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <FileText className="w-4 h-4 text-emerald-700 shrink-0" />
+                    <span className="text-xs font-semibold text-emerald-900 truncate">
+                      {uploadedDoc.filename}
+                    </span>
+                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-medium shrink-0">
+                      {uploadedDoc.char_count} chars extracted
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setUploadedDoc(null)}
+                    className="p-1 rounded-md text-emerald-700 hover:bg-emerald-100 transition-colors"
+                    title="Remove uploaded document"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <p className="text-[11px] text-emerald-800/80 line-clamp-2">
+                  {uploadedDoc.preview}
+                </p>
+              </div>
+            )}
+          </div>
+
           {/* Optional Instructions */}
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1.5" htmlFor="custom_instructions">
-              Custom Examiner Instructions <span className="text-slate-500">(Optional)</span>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5" htmlFor="custom_instructions">
+              Custom Examiner Instructions <span className="text-slate-400 font-normal">(Optional)</span>
             </label>
             <textarea
               id="custom_instructions"
@@ -322,7 +405,7 @@ export default function InterviewSetupPage() {
               value={formData.custom_instructions}
               onChange={handleChange}
               placeholder="e.g. Focus specifically on concurrency issues and edge cases; ask about TLB shootdown."
-              className="w-full px-3.5 py-2.5 bg-slate-800/80 border border-slate-700/80 rounded-xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500/20"
+              className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-lg text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
             />
           </div>
         </div>
@@ -330,8 +413,8 @@ export default function InterviewSetupPage() {
         {/* Submit Button */}
         <button
           type="submit"
-          disabled={isSubmitting}
-          className="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-sky-500 via-indigo-600 to-purple-600 hover:from-sky-400 hover:via-indigo-500 hover:to-purple-500 text-white font-semibold text-sm shadow-xl shadow-sky-500/25 focus:outline-none focus:ring-2 focus:ring-sky-500/40 disabled:opacity-50 flex items-center justify-center gap-2.5 transition-all"
+          disabled={isSubmitting || isExtractingDoc}
+          className="w-full py-3.5 px-6 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-semibold text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-600/40 disabled:opacity-50 flex items-center justify-center gap-2.5 transition-colors"
         >
           {isSubmitting ? (
             <span className="flex items-center gap-2">
