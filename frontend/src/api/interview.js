@@ -39,6 +39,35 @@ export async function startInterviewSession(setupData) {
 }
 
 /**
+ * Extracts text from an uploaded resume or study notes file (.pdf, .txt, .md).
+ * @param {File} file
+ */
+export async function extractDocumentText(file) {
+  try {
+    const token = getToken();
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const response = await fetch(`${getBackendBaseUrl()}/api/interviews/extract-document`, {
+      method: 'POST',
+      headers: {
+        'Accept': 'application/json',
+        ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+      },
+      body: formData
+    });
+
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      return { success: false, error: body.detail || `Failed to extract document (${response.status})` };
+    }
+    return { success: true, data: body };
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : 'Network error uploading document.' };
+  }
+}
+
+/**
  * Retrieves the current active unanswered question for a session.
  * @param {number|string} sessionId
  */
