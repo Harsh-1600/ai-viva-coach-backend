@@ -108,10 +108,10 @@ def init_db() -> None:
                         conn.execute(text(f"ALTER TABLE session_reports ADD COLUMN {col_name} {col_type}"))
                         logger.info(f"Migrated session_reports table: added column {col_name}.")
 
-        # Seed default demo accounts if not present
+        # Seed or repair default demo accounts
         with SessionLocal() as db_session:
             from app.models import User
-            from app.security import hash_password
+            from app.security import hash_password, verify_password
             demo_student = db_session.query(User).filter(User.email == "testuser@viva.com").first()
             if not demo_student:
                 demo_student = User(
@@ -122,6 +122,8 @@ def init_db() -> None:
                     auth_provider="local"
                 )
                 db_session.add(demo_student)
+            elif not verify_password("Password123!", demo_student.hashed_password):
+                demo_student.hashed_password = hash_password("Password123!")
 
             demo_teacher = db_session.query(User).filter(User.email == "teacher@vivacoach.edu").first()
             if not demo_teacher:
@@ -133,6 +135,8 @@ def init_db() -> None:
                     auth_provider="local"
                 )
                 db_session.add(demo_teacher)
+            elif not verify_password("Password123!", demo_teacher.hashed_password):
+                demo_teacher.hashed_password = hash_password("Password123!")
             db_session.commit()
 
         logger.info("Database tables initialized successfully.")
