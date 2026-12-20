@@ -1,15 +1,17 @@
 """Interview session, adaptive AI evaluation, and question progression router."""
 
+import io
 import logging
 from datetime import datetime, timezone
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import User, Question, Answer
 from app.schemas import (
     StartSessionRequest,
+    DocumentExtractResponse,
     CurrentQuestionResponse,
     SubmitAnswerRequest,
     AnswerEvaluationResult,
@@ -117,6 +119,80 @@ def generate_questions(
 # ==============================================================================
 # 1. Start Interview Session
 # ==============================================================================
+
+@router.post(
+    "/extract-document",
+    response_model=DocumentExtractResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Extract text from an uploaded resume or study notes (PDF, TXT, MD)"
+)
+async def extract_document_text(
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Extracts clean text from an uploaded PDF, TXT, or Markdown file (up to 5 MB)
+    so viva/interview questions can be personalized to the candidate's resume or notes.
+    """
+    filename = file.filename or "document"
+    lower_name = filename.lower()
+    if not lower_name.endswith((".pdf", ".txt", ".md")):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Unsupported file type. Please upload a .pdf, .txt, or .md file."
+        )
+
+    raw_bytes = await file.read()
+    if not raw_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Uploaded file is empty."
+        )
+    if len(raw_bytes) > 5 * 1024 * 1024:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="File size exceeds 5 MB limit."
+        )
+
+    extracted = ""
+    if lower_name.endswith(".pdf"):
+        try:
+            from pypdf import PdfReader
+            reader = PdfReader(io.BytesIO(raw_bytes))
+            pages_text = [page.extract_text() or "" for page in reader.pages[:12]]
+            extracted = "\n".join(pages_text)
+        except Exception as exc:
+            logger.warning(f"PDF extraction failed for {filename}: {exc}")
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Could not read text from this PDF. Ensure it is a text-based PDF (not a scanned image)."
+            )
+    else:
+        try:
+            extracted = raw_bytes.decode("utf-8", errors="replace")
+        except Exception as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Could not decode text file: {str(exc)}"
+            )
+
+    # Normalize whitespace and cap at 4500 chars for prompt budget
+    cleaned = " ".join(extracted.split()).strip()
+    if len(cleaned) < 20:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No readable text found in the uploaded document."
+        )
+
+    capped = cleaned[:4500]
+    preview = capped[:220] + ("..." if len(capped) > 220 else "")
+    return DocumentExtractResponse(
+        filename=filename,
+        char_count=len(capped),
+        extracted_text=capped,
+        preview=preview,
+    )
+
 
 @router.post(
     "/sessions/start",
