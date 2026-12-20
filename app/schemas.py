@@ -255,7 +255,7 @@ class GenerateQuestionsRequest(BaseModel):
     num_questions: int = Field(default=4, ge=1, le=10, description="Number of questions to generate (1-10)")
     session_duration: int = Field(default=30, ge=5, le=180, description="Target session duration in minutes")
     difficulty: str = Field(default="Medium", description="Preferred difficulty: Easy, Medium, Hard, Adaptive")
-    custom_instructions: Optional[str] = Field(None, max_length=1000, description="Optional custom instructions for examiner")
+    custom_instructions: Optional[str] = Field(None, max_length=6000, description="Optional custom instructions or extracted document text for examiner")
     save_to_database: bool = Field(default=True, description="Whether to automatically create session & save questions to database")
     session_id: Optional[int] = Field(None, description="Optional existing session ID to attach questions to")
 
@@ -482,7 +482,15 @@ class StartSessionRequest(BaseModel):
     num_questions: int = Field(default=4, ge=1, le=10, description="Number of primary questions")
     session_duration: int = Field(default=30, ge=5, le=180, description="Session duration in minutes")
     difficulty: str = Field(default="Medium", description="Preferred difficulty: Easy, Medium, Hard, Adaptive")
-    custom_instructions: Optional[str] = Field(None, max_length=1000, description="Optional custom examiner instructions")
+    custom_instructions: Optional[str] = Field(None, max_length=6000, description="Optional custom examiner instructions or uploaded document context")
+
+
+class DocumentExtractResponse(BaseModel):
+    """Response from extracting text from an uploaded resume or study notes file."""
+    filename: str
+    char_count: int
+    extracted_text: str
+    preview: str
 
 
 class CurrentQuestionResponse(BaseModel):
